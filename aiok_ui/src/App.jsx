@@ -2,13 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Admin, { AdminAccess } from './Admin'
 import AnswerAudio from './AnswerAudio'
 import ConfirmDialog from './ConfirmDialog'
-import TouchKeyboard from './TouchKeyboard'
 import { createVoiceInput } from './voiceInput'
 import { createMessageId } from './messageId'
 import './App.css'
 
 const paths = {
-  keyboard: 'M2 6h20v12H2ZM6 10h1m4 0h1m4 0h1M7 14h10',
   plus: 'M12 5v14M5 12h14', arrow: 'M12 19V5m-6 6 6-6 6 6',
   code: 'm8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16',
   bulb: 'M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2',
@@ -91,8 +89,6 @@ function Markdown({ text, onCopy }) {
 function App() {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
-  const [keyboardOpen, setKeyboardOpen] = useState(false)
-  const pendingCaret = useRef(null)
   const [generating, setGenerating] = useState(false)
   const [adminToken, setAdminToken] = useState(null)
   const [settings, setSettings] = useState(false)
@@ -126,33 +122,7 @@ function App() {
     if (!field) return
     field.style.height = 'auto'
     field.style.height = `${field.scrollHeight}px`
-    if (pendingCaret.current !== null) {
-      field.setSelectionRange(pendingCaret.current, pendingCaret.current)
-      pendingCaret.current = null
-    }
-  }, [draft, keyboardOpen])
-  function typeKey(key) {
-    const field = input.current
-    if (!field) return
-    let start = field.selectionStart
-    const end = field.selectionEnd
-    if (key === 'Backspace' && start === end) {
-      // Remove a whole Unicode character when deleting before the caret.
-      start -= Array.from(draft.slice(0, start)).at(-1)?.length || 0
-    }
-    const insertion = key === 'Backspace' ? '' : key
-    const next = draft.slice(0, start) + insertion + draft.slice(end)
-    const caret = start + insertion.length
-    if (next === draft) field.setSelectionRange(caret, caret)
-    else {
-      pendingCaret.current = caret
-      setDraft(next)
-    }
-  }
-  function hideKeyboard() {
-    setKeyboardOpen(false)
-    input.current?.focus({ preventScroll: true })
-  }
+  }, [draft])
   function stopAudio() {
     audioPlayers.current.forEach(audio => audio.pause())
     speechRequest.current?.abort()
@@ -232,7 +202,6 @@ function App() {
     if (request.current || voiceBusy || !draft.trim()) return
     const next = [...messages, { id: createMessageId(), role: 'user', text: draft.trim() }]
     followConversation.current = true
-    setKeyboardOpen(false)
     input.current?.focus({ preventScroll: true })
     setMessages(next); setDraft(''); generate(next)
   }
@@ -267,7 +236,6 @@ function App() {
     setDraft('')
     setError('')
     setNotice('')
-    setKeyboardOpen(false)
     followConversation.current = true
     if (confirmReset) {
       setConfirmReset(false)
@@ -279,12 +247,7 @@ function App() {
     if (messages.length || draft || voiceBusy) setConfirmReset(true)
     else newChat()
   }
-  function toggleKeyboard() {
-    setKeyboardOpen(open => !open)
-    input.current?.focus({ preventScroll: true })
-  }
   function clearDraft() {
-    pendingCaret.current = null
     setDraft('')
     input.current?.focus({ preventScroll: true })
   }
@@ -314,7 +277,7 @@ function App() {
     setAdminToken(null)
     requestAnimationFrame(() => settingsButton.current?.focus())
   }} />
-  return <div className={`app${keyboardOpen ? ' keyboard-open' : ''}`}>
+  return <div className="app">
     <header className="topbar">
       <span className="brand">AIOK</span>
       <nav aria-label="Chat controls">
@@ -350,10 +313,8 @@ function App() {
       {!generating && messages.at(-1)?.role === 'user' && <button className="retry-request secondary-button" disabled={voiceBusy} onClick={() => generate(messages)}>Retry last question</button>}
       <div className="composer-status" role="status">{generating ? 'Preparing an answer…' : listening ? 'Listening… Select the microphone to stop (30 seconds maximum).' : voiceState === 'starting' ? 'Opening microphone…' : voiceBusy ? 'Transcribing…' : ''}</div>
       <form className="composer" onSubmit={send}>
-        <textarea ref={input} value={draft} rows={1} inputMode="none" placeholder="Ask a university question…" aria-label="Your question"
-          onClick={() => setKeyboardOpen(true)}
+        <textarea ref={input} value={draft} rows={1} inputMode="text" placeholder="Ask a university question…" aria-label="Your question"
           onChange={event => setDraft(event.target.value)} onKeyDown={event => {
-            if (event.key === 'Escape' && keyboardOpen) hideKeyboard()
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send() }
           }} />
         <div className="composer-toolbar">
@@ -361,19 +322,17 @@ function App() {
           <div className="composer-right">
             <button type="button" className="secondary-button clear-draft" aria-label="Clear question" disabled={!draft} onClick={clearDraft}>Clear</button>
             <button type="button" className={`icon-button ${listening ? 'listening' : ''}`} aria-label={listening ? 'Stop recording' : voiceBusy ? 'Cancel voice input' : 'Use microphone'} aria-pressed={voiceBusy} title={listening ? 'Stop recording' : voiceBusy ? 'Cancel voice input' : 'Start recording'} disabled={generating} onClick={voice}><Icon name="mic" /></button>
-            <button type="button" className="icon-button keyboard-toggle" aria-label="On-screen keyboard" title="On-screen keyboard" aria-expanded={keyboardOpen} aria-controls={keyboardOpen ? 'touch-keyboard' : undefined} onClick={toggleKeyboard}><Icon name="keyboard" /></button>
             <button className="primary-button send-button" type={generating ? 'button' : 'submit'} disabled={!generating && (voiceBusy || !draft.trim())} onClick={generating ? () => { stop(); setNotice('Answer stopped') } : undefined} aria-label={generating ? 'Stop generating' : 'Send message'}><Icon name={generating ? 'stop' : 'arrow'} size={18} />{generating ? 'Stop' : 'Send'}</button>
           </div>
         </div>
       </form><p className="disclaimer">AI can make mistakes. Confirm important details with the relevant university office.</p>
     </div></footer>
-    {keyboardOpen && <TouchKeyboard onKey={typeKey} onHide={hideKeyboard} />}
     {confirmReset && <ConfirmDialog title="Start a new chat?" action="Start new chat" onConfirm={newChat} onCancel={() => setConfirmReset(false)}>
       This clears the current conversation and any unfinished question from this screen.
     </ConfirmDialog>}
     <dialog className="settings-dialog" aria-labelledby="settings-title" ref={dialog} onCancel={() => setSettings(false)} onClose={() => { setSettings(false); settingsButton.current?.focus() }} onClick={event => { if (event.target === dialog.current) setSettings(false) }}>
       <div className="settings-heading"><h2 id="settings-title">Administrator access</h2><button className="icon-button" aria-label="Close settings" onClick={() => setSettings(false)}><Icon name="close" /></button></div>
-      {settings && <AdminAccess onAuthorize={token => { stop(); cancelVoice(); setKeyboardOpen(false); setSettings(false); setAdminToken(token) }} />}
+      {settings && <AdminAccess onAuthorize={token => { stop(); cancelVoice(); setSettings(false); setAdminToken(token) }} />}
     </dialog>
       {notice && <div className="toast" role="status">{notice}</div>}
   </div>
