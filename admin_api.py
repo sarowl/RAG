@@ -41,11 +41,38 @@ def create_server(address, storage, admin=None, generation_lock=None):
                     self.respond(200, admin.snapshot())
                     return
                 if self.command == 'GET' and route.path == '/api/admin/history':
+                    query = parse_qs(route.query, keep_blank_values=True)
                     try:
-                        limit = int(parse_qs(route.query).get('limit', ['500'])[0])
+                        limit = int(query.get('limit', ['500'])[0])
                     except ValueError:
                         raise ValueError('History limit must be a number.') from None
-                    self.respond(200, {'records': storage.list_recent(limit)})
+                    if 'page' in query:
+                        try:
+                            page = int(query['page'][0])
+                            if page < 1:
+                                raise ValueError
+                        except ValueError:
+                            raise ValueError('History page must be a positive whole number.') from None
+                        through = None
+                        if 'through' in query:
+                            try:
+                                through = int(query['through'][0])
+                                if not 0 <= through < 2**63:
+                                    raise ValueError
+                            except ValueError:
+                                raise ValueError('History snapshot must be a valid record ID.') from None
+                        self.respond(200, storage.list_numbered_page(limit, page, through))
+                        return
+                    before = None
+                    if 'before' in query:
+                        try:
+                            before = int(query['before'][0])
+                            if not 0 < before < 2**63:
+                                raise ValueError
+                        except ValueError:
+                            raise ValueError('History cursor must be a positive record ID.') from None
+                    records, next_before = storage.list_page(limit, before)
+                    self.respond(200, {'records': records, 'next_before': next_before})
                     return
                 if self.command != 'POST':
                     self.respond(404, {'error': 'Not found.'})

@@ -357,7 +357,7 @@ function App() {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send() }
           }} />
         <div className="composer-toolbar">
-          <span className="enter-hint">Enter to send · Shift+Enter for a new line</span>
+          <span className="enter-hint">Enter to send</span>
           <div className="composer-right">
             <button type="button" className="secondary-button clear-draft" aria-label="Clear question" disabled={!draft} onClick={clearDraft}>Clear</button>
             <button type="button" className={`icon-button ${listening ? 'listening' : ''}`} aria-label={listening ? 'Stop recording' : voiceBusy ? 'Cancel voice input' : 'Use microphone'} aria-pressed={voiceBusy} title={listening ? 'Stop recording' : voiceBusy ? 'Cancel voice input' : 'Start recording'} disabled={generating} onClick={voice}><Icon name="mic" /></button>

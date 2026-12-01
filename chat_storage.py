@@ -59,11 +59,37 @@ class ChatStorage:
 
     def list_recent(self, limit: int = 500) -> list[dict]:
         """Return recent exchanges for the authenticated admin history view."""
+        records, _ = self.list_page(limit)
+        return records
+
+    def list_page(self, limit: int, before: int | None = None) -> tuple[list[dict], int | None]:
+        """Return a page newest first and the cursor for the next older page."""
         limit = max(1, min(int(limit), 1000))
+        where = "WHERE id < ?" if before is not None else ""
+        params = (before, limit + 1) if before is not None else (limit + 1,)
         with closing(sqlite3.connect(self.path)) as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 "SELECT id, created_at, user_query, llm_answer, tps, ttft, feedback "
-                "FROM chat_history ORDER BY id DESC LIMIT ?", (limit,)
+                f"FROM chat_history {where} ORDER BY id DESC LIMIT ?", params
             ).fetchall()
-        return [dict(row) for row in rows]
+        next_before = rows[limit - 1]["id"] if len(rows) > limit else None
+        return [dict(row) for row in rows[:limit]], next_before
+
+    def list_numbered_page(self, limit: int, page: int, through: int | None = None) -> dict:
+        """Read a numbered page and its count from the same database snapshot."""
+        limit = max(1, min(int(limit), 1000))
+        with closing(sqlite3.connect(self.path)) as connection:
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN")
+            if through is None:
+                through = connection.execute("SELECT COALESCE(MAX(id), 0) FROM chat_history").fetchone()[0]
+            total = connection.execute("SELECT COUNT(*) FROM chat_history WHERE id <= ?", (through,)).fetchone()[0]
+            page_count = max(1, (total + limit - 1) // limit)
+            page = min(page, page_count)
+            rows = connection.execute(
+                "SELECT id, created_at, user_query, llm_answer, tps, ttft, feedback "
+                "FROM chat_history WHERE id <= ? ORDER BY id DESC LIMIT ? OFFSET ?",
+                (through, limit, (page - 1) * limit),
+            ).fetchall()
+        return {"records": [dict(row) for row in rows], "page": page, "page_count": page_count, "through": through}

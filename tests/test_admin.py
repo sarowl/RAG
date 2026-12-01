@@ -78,6 +78,35 @@ class AdminTests(unittest.TestCase):
             self.assertEqual(result['records'][0]['llm_answer'], 'Generated response')
             self.assertEqual(result['records'][0]['tps'], 8.25)
 
+            newest_id = storage.save('Second question', 'Second response', None, None)
+            status, first = self.request('history?limit=1', token=token)
+            self.assertEqual(status, 200)
+            self.assertEqual([record['id'] for record in first['records']], [newest_id])
+            self.assertEqual(first['next_before'], newest_id)
+
+            storage.save('New arrival', 'New response', None, None)
+            status, second = self.request(f"history?limit=1&before={first['next_before']}", token=token)
+            self.assertEqual(status, 200)
+            self.assertEqual([record['user_query'] for record in second['records']], ['Question'])
+            self.assertIsNone(second['next_before'])
+            for invalid_cursor in ('', 'invalid', '0', str(2**63)):
+                self.assertEqual(self.request(f'history?before={invalid_cursor}', token=token)[0], 400)
+
+            for number in range(4, 68):
+                storage.save(f'Question {number}', 'Answer', None, None)
+            status, first = self.request('history?limit=15&page=1', token=token)
+            self.assertEqual(status, 200)
+            self.assertEqual(first['page_count'], 5)
+            self.assertEqual(len(first['records']), 15)
+            storage.save('New after opening history', 'Answer', None, None)
+
+            status, fifth = self.request(f"history?limit=15&page=5&through={first['through']}", token=token)
+            self.assertEqual(status, 200)
+            self.assertEqual(fifth['page'], 5)
+            self.assertEqual(fifth['page_count'], 5)
+            self.assertEqual([record['id'] for record in fifth['records']], list(range(7, 0, -1)))
+            self.assertEqual(self.request('history?page=0', token=token)[0], 400)
+
     def test_remove_refreshes_search_and_persists_state(self):
         path = Path(self.temp.name) / 'a.pdf'
         path.write_bytes(b'document')
