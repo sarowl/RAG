@@ -4,6 +4,7 @@ import AnswerAudio from './AnswerAudio'
 import ConfirmDialog from './ConfirmDialog'
 import TouchKeyboard from './TouchKeyboard'
 import { createVoiceInput } from './voiceInput'
+import { createMessageId } from './messageId'
 import './App.css'
 
 const paths = {
@@ -105,7 +106,6 @@ function App() {
   const audioUrls = useRef(new Set())
   const input = useRef(null), latestMessage = useRef(null)
   const request = useRef(null), recognition = useRef(null), dialog = useRef(null), settingsButton = useRef(null)
-  const nextMessageId = useRef(0)
   const followConversation = useRef(true)
   const speechRequest = useRef(null)
   const latestMessageId = messages.at(-1)?.id
@@ -214,7 +214,7 @@ function App() {
       if (typeof result.answer !== 'string') throw new Error('The backend returned an invalid answer.')
       if (request.current !== controller) return
       const answer = {
-        id: ++nextMessageId.current, role: 'assistant', text: result.answer, sources: result.sources || [],
+        id: createMessageId(), role: 'assistant', text: result.answer, sources: result.sources || [],
         messageId: Number.isInteger(result.message_id) ? result.message_id : null,
         vote: null, audio: null, audioError: null,
       }
@@ -230,7 +230,7 @@ function App() {
   function send(event) {
     event?.preventDefault()
     if (request.current || voiceBusy || !draft.trim()) return
-    const next = [...messages, { id: ++nextMessageId.current, role: 'user', text: draft.trim() }]
+    const next = [...messages, { id: createMessageId(), role: 'user', text: draft.trim() }]
     followConversation.current = true
     setKeyboardOpen(false)
     input.current?.focus({ preventScroll: true })
