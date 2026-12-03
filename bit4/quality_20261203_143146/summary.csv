@@ -1,0 +1,4 @@
+model,rows,judge_model,rouge_l_f1_count,rouge_l_f1_mean,bertscore_f1_count,bertscore_f1_mean,faithfulness_score_count,faithfulness_score_mean,faithfulness_errors
+phi4-mini:3.8b-q4_K_M,50,gemma3:12b-faithfulness-16k,50,0.346091,50,0.889760,50,0.794000,0
+llama3.2:3b-instruct-q4_K_M,50,gemma3:12b-faithfulness-16k,50,0.419111,50,0.906550,50,0.887667,0
+qwen2.5:3b-instruct-q4_K_M,50,gemma3:12b-faithfulness-16k,50,0.425131,50,0.911537,49,0.888776,1

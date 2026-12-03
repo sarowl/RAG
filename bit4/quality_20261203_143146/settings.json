@@ -1,0 +1,24 @@
+{
+  "inputs": [
+    "benchmark_20261203_141054.csv",
+    "llama3.2_3b_q4_K_M_benchmark_20261203_142219.csv",
+    "qwen2.5_3b_q4_K_M_benchmark_20261203_142508.csv"
+  ],
+  "judge_model": "gemma3:12b-faithfulness-16k",
+  "bertscore_model": "roberta-large",
+  "bertscore_rescale_with_baseline": false,
+  "rouge_use_stemmer": true,
+  "judge_parameters": "stop                           \"<end_of_turn>\"\ntemperature                    1\ntop_k                          64\ntop_p                          0.95\nnum_ctx                        16384",
+  "judge_details": {
+    "parent_model": "gemma3:12b",
+    "format": "gguf",
+    "family": "gemma3",
+    "families": [
+      "gemma3",
+      "clip"
+    ],
+    "parameter_size": "11.8B",
+    "quantization_level": "Q4_K_M",
+    "runner": "llamacpp"
+  }
+}

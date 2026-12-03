@@ -352,6 +352,7 @@ Answer:""",
 # ─────────────────────────────────────────────────────────────────────────────
 
 def init_chatbot():
+    print(f"Configured LLM: {LLM_MODEL} (Ollama: {OLLAMA_BASE_URL})", flush=True)
     if not INDEX_DIR.exists():
         log.error("ChromaDB index not found at %s", INDEX_DIR)
         log.info("Run first:  python ingest.py")
